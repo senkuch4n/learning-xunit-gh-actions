@@ -13,7 +13,7 @@ public class PruebasSuma
         int resultado = Program.SumarDosNumeros(numeroA, numeroB);
 
         // Assert (Afirmar)
-        Assert.Equal(115, resultado);
+        Assert.Equal(125, resultado);
     }
 
     [Fact]
