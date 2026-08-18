@@ -1,0 +1,44 @@
+name: Testing Application .NET
+
+on:
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  test:
+    runs-on: windows-latest
+    env:
+      Solution_Name: GitHub - Actions.csproj
+      Test_Project_Path: GitHub - Actions.csproj
+
+    steps:
+    # Here copy my repo
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    # Install the .NET Core workload
+    - name: Install .NET Core
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Executing Tests
+      id: run-tests
+      
+      run: dotnet test "${{ env.Test_Project_Path }}" --logger "trx;LogFileName=test-results.trx"
+    - name: Public results on PR
+      uses: dorny/test-reporter@v1
+      with:
+        name: 'Reporte de Pruebas .NET'
+        path: '**/test-results.trx'
+        reporter: 'dotnet-trx'
+        fail-on-error: 'true'
+    - name: Cheking test status
+      if: steps.run-tests.outcome == 'failure'
+      run: |
+        echo "Los test fallaron, revisar comentarios de la PR."
+        exit 1
+        
+    
