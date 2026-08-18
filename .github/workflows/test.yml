@@ -4,41 +4,58 @@ on:
   pull_request:
     branches: [ "main" ]
 
+#Dar permisos explícitos de escritura a la PR
+permissions:
+  pull-requests: write
+  contents: read
+  checks: write
+
 jobs:
   test:
     runs-on: windows-latest
     env:
-      Solution_Name: GitHub - Actions.csproj
-      Test_Project_Path: GitHub - Actions.csproj
+      Solution_Name: "GitHub - Actions.csproj"
+      Test_Project_Path: "GitHub - Actions.csproj"
 
     steps:
-    # Here copy my repo
     - name: Checkout
       uses: actions/checkout@v4
       with:
         fetch-depth: 0
 
-    # Install the .NET Core workload
     - name: Install .NET Core
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: 10.0.x
 
+    # Corremos dotnet test y le pedimos un formato legible por la consola
     - name: Executing Tests
       id: run-tests
-      
-      run: dotnet test "${{ env.Test_Project_Path }}" --logger "trx;LogFileName=test-results.trx"
-    - name: Public results on PR
-      uses: dorny/test-reporter@v1
+      run: dotnet test "${{ env.Test_Project_Path }}" --logger "console;verbosity=normal"
+      continue-on-error: true
+
+    # Si los tests PASARON, dejamos un comentario positivo
+    - name: Comment PR Success
+      if: steps.run-tests.outcome == 'success'
+      uses: mshick/add-pr-comment@v2
       with:
-        name: 'Reporte de Pruebas .NET'
-        path: '**/test-results.trx'
-        reporter: 'dotnet-trx'
-        fail-on-error: 'true'
-    - name: Cheking test status
+        message: |
+          ## 🧪 ¡Pruebas Unitarias Exitosas!
+          Todos los tests integrados en `Program.cs` se han ejecutado correctamente en este entorno. El código está listo para revisión.
+
+    # Si los tests FALLARON, dejamos una advertencia en la PR
+    - name: Comment PR Failure
+      if: steps.run-tests.outcome == 'failure'
+      uses: mshick/add-pr-comment@v2
+      with:
+        message: |
+          ## ⚠️ ¡Alerta! Las pruebas han fallado 
+          Se han detectado errores al ejecutar los tests unitarios sobre tu código.
+          Por favor, revisa la pestaña **Actions** para diagnosticar el fallo antes de realizar el merge.
+
+    # 5. Aseguramos que la PR se bloquee si el paso 2 dio error
+    - name: Check test status
       if: steps.run-tests.outcome == 'failure'
       run: |
-        echo "Los test fallaron, revisar comentarios de la PR."
+        echo "Los tests fallaron. Corregir los errores."
         exit 1
-        
-    
